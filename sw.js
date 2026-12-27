@@ -1,4 +1,4 @@
-const V='liftlog-1',F=['./','index.html','app.js','manifest.json','icon-192.png','icon-512.png'];
+const V='liftlog-3',F=['./','index.html','lib.js','app.js','manifest.json','go-192.png','go-512.png','go-mask.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F))));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('liftlog')&&x!==V).map(x=>caches.delete(x))))));
-self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request))));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('liftlog')&&x!==V&&x!=='liftlog-img').map(x=>caches.delete(x))))));
+self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request).then(n=>{if(e.request.destination==='image'){const c=n.clone();caches.open('liftlog-img').then(k=>k.put(e.request,c))}return n}))));
