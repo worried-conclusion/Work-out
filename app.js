@@ -144,29 +144,32 @@ const POSES=[
 [/balance|standing|single|clam|hip|walk|march/i,32,9,'M32 15V36V58M32 36L46 40L44 52M32 22L16 26M32 22L48 26']];
 const fig=n=>{const p=POSES.find(q=>q[0].test(n))||[0,32,9,'M32 15V36L24 58M32 36L40 58M32 20L22 34M32 20L42 34'];return`<svg viewBox="0 0 64 64" class="fig" aria-hidden="true"><circle cx="${p[1]}" cy="${p[2]}" r="5"/><path d="${p[3]}"/></svg>`};
 const chips=(p,s)=>[...p].map(c=>`<span class="chip p">${M[c]}</span>`).join('')+[...s].map(c=>`<span class="chip">${M[c]}</span>`).join('');
-const amount=e=>`${+e.sets} × ${+e.reps}${e.f.includes('h')?' s':''}${e.f.includes('u')?' each side':''}${+e.kg?', '+ +e.kg+' kg':''}`;
+const amount=e=>`${e.q?e.q+', ':''}${e.bx?e.bx+' in box, ':''}${+e.sets} × ${+e.reps}${e.f.includes('h')?' s':''}${e.f.includes('u')?' each side':''}${+e.kg?', '+ +e.kg+' kg':''}`;
 function draw(){
  const rows=data.log.filter(e=>e.date===$('date').value);
- $('day').innerHTML=rows.map(e=>`<div class="item">${fig(e.n)}<div><b>${esc(e.n)}</b><small>${amount(e)}</small>${chips(e.p,e.s)}</div><button data-del="${+e.id}">Delete</button></div>`).join('')||'<small>Nothing logged yet. Add your first exercise above.</small>';
+ $('day').innerHTML=rows.map(e=>`<div class="item">${fig(e.n)}<div><b>${esc(e.n)}</b><small>${amount(e)}</small>${chips(e.p,e.s)}</div><button data-edit="${+e.id}">Edit</button><button data-del="${+e.id}">Delete</button></div>`).join('')||'<small>Nothing logged yet. Add your first exercise above.</small>';
  const P=new Set(rows.flatMap(e=>[...e.p])),S=new Set(rows.flatMap(e=>[...e.s]).filter(c=>!P.has(c)));
  $('muscles').innerHTML=chips(P,S)+(P.size?'<small>Yellow is main work, outlined is supporting.</small>':'<small>None yet.</small>');
- $('hist').innerHTML=[...new Set(data.log.map(e=>e.date))].sort().reverse().map(d=>`<button data-day="${esc(d)}">${esc(d)} (${data.log.filter(e=>e.date===d).length} exercises)</button>`).join('');
 }
 const options=()=>$('list').innerHTML=all().map(x=>`<option value="${esc(x.n)}">`).join('');
 $('ex').oninput=()=>{const x=find($('ex').value);if(!x)return $('preview').innerHTML='';
  $('rl').textContent=(x.f.includes('h')?'Seconds':'Reps')+(x.f.includes('u')?' (each side)':'');
  const l=[...data.log].reverse().find(e=>e.n===x.n);$('sets').value=l?l.sets:3;$('reps').value=l?l.reps:x.f.includes('h')?30:10;$('kg').value=l?l.kg:0;
- $('preview').innerHTML=fig(x.n)+(x.i?`<img alt="" src="https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/${encodeURI(x.i)}">`:'')+'<div>'+chips(x.p,x.s)+'</div>'};
+ $('eq').value=l?.q||'';$('box').value=l?.bx||'';boxRow(x.n);$('preview').innerHTML=fig(x.n)+(x.i?`<img alt="" src="https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/${encodeURI(x.i)}">`:'')+'<div>'+chips(x.p,x.s)+'</div>'};
 document.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.remove()},true);
 $('add').onclick=()=>{const x=find($('ex').value),[sets,reps,kg]=['sets','reps','kg'].map(i=>+$(i).value);
  if(!x||!$('date').value||sets<1||reps<1||kg<0)return say('Pick an exercise from the list and check the numbers.');
- data.log.push({n:x.n,p:x.p,s:x.s,f:x.f,id:Date.now(),date:$('date').value,sets,reps,kg});say('Added '+x.n);$('ex').value='';$('preview').innerHTML='';save();draw()};
+ const rec={n:x.n,p:x.p,s:x.s,f:x.f,id:editing||Date.now(),date:$('date').value,sets,reps,kg,q:$('eq').value,bx:$('boxrow').hidden?'':$('box').value};const at=data.log.findIndex(e=>e.id===editing);at<0?data.log.push(rec):data.log[at]=rec;say((editing?'Updated ':'Added ')+x.n);editing=0;$('add').textContent='Add exercise';$('ex').value='';$('preview').innerHTML='';save();draw()};
 document.onclick=e=>{const{del,day,sure}=e.target.dataset;if(del&&sure){data.log=data.log.filter(x=>x.id!=del);save();draw()}else if(del){e.target.dataset.sure=1;e.target.textContent='Tap to confirm'}if(day){$('date').value=day;draw();scrollTo(0,0)}};
 $('date').onchange=draw;
 $('np').innerHTML=Object.entries(M).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');$('ns').innerHTML='<option value="">None</option>'+$('np').innerHTML;
 $('save').onclick=()=>{const n=$('nn').value.trim();if(!n||find(n))return say('Enter a new, unused name.');data.custom.push({n,p:$('np').value,s:$('ns').value,f:$('nt').value});$('nn').value='';$('ex').value=n;save();options();$('ex').oninput();say('Saved '+n)};
 $('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='liftlog-backup-'+today()+'.json';a.click()};
-$('imp').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.log)||!Array.isArray(d.custom))throw 0;data=d;canSave=true;save();options();draw();say('Backup restored.')}catch(x){say('That file is not a Lift log backup.')}};
+$('imp').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(d.merge){merge(d);save();theme();show();return say('History added.')}if(!Array.isArray(d.log)||!Array.isArray(d.custom))throw 0;data=d;canSave=true;save();options();draw();theme();show();say('Backup restored.')}catch(x){say('That file is not a Lift log backup.')}};
 $('date').value=today();options();draw();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 navigator.storage?.persist?.();
+
+let editing=0;
+function boxRow(n){const j=/box|jump|step|hop|depth/i.test(n);$('boxrow').hidden=!j;$('jumpnote').hidden=!/jump|hop|depth|bound/i.test(n)}
+document.addEventListener('click',e=>{const id=e.target.dataset.edit;if(!id)return;const r=data.log.find(x=>x.id==id);$('ex').value=r.n;$('date').value=r.date;$('ex').oninput();for(const k of ['sets','reps','kg'])$(k).value=r[k];$('eq').value=r.q||'';$('box').value=r.bx||'';editing=r.id;$('add').textContent='Save changes';document.querySelector('[data-tab=log]').click();draw();scrollTo(0,0)});
